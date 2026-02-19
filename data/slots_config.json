@@ -1,0 +1,54 @@
+{
+  "slots": {
+    "patient_name": {
+      "required": true,
+      "prompt_key": "ask_name",
+      "entity_type": "PERSON",
+      "description": "Full name of the patient"
+    },
+    "reason_for_visit": {
+      "required": true,
+      "prompt_key": "ask_reason",
+      "entity_type": "REASON",
+      "description": "Why the patient is calling / visiting"
+    },
+    "preferred_date": {
+      "required": true,
+      "prompt_key": "ask_date",
+      "entity_type": "DATE",
+      "description": "Preferred appointment date"
+    },
+    "preferred_time": {
+      "required": false,
+      "prompt_key": "ask_time",
+      "entity_type": "TIME",
+      "description": "Preferred appointment time"
+    },
+    "doctor_preference": {
+      "required": false,
+      "prompt_key": "ask_doctor",
+      "entity_type": "DOCTOR",
+      "description": "Preferred doctor name"
+    },
+    "phone_number": {
+      "required": true,
+      "prompt_key": "ask_phone",
+      "entity_type": "PHONE",
+      "description": "Contact phone number"
+    }
+  },
+  "slot_priority_order": [
+    "patient_name",
+    "reason_for_visit",
+    "preferred_date",
+    "preferred_time",
+    "doctor_preference",
+    "phone_number"
+  ],
+  "stages": [
+    "GREETING",
+    "GATHERING",
+    "CONFIRMING",
+    "FAREWELL"
+  ]
+}

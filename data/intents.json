@@ -1,0 +1,137 @@
+{
+    "intents": [
+        {
+            "tag": "greeting",
+            "description": "User greets or initiates conversation",
+            "examples": [
+                "Hi",
+                "Hello",
+                "Good morning",
+                "Hey there",
+                "Hi, how are you"
+            ]
+        },
+        {
+            "tag": "identify_self",
+            "description": "User introduces themselves by name",
+            "examples": [
+                "I am Vishesh",
+                "My name is Rahul",
+                "This is Priya calling",
+                "I'm Amit Sharma",
+                "Hi I am Vishesh"
+            ]
+        },
+        {
+            "tag": "confirm_clinic",
+            "description": "User asks to confirm they reached the right clinic",
+            "examples": [
+                "Is this Rajesh Clinic?",
+                "Am I speaking to the right clinic?",
+                "Is this Dr. Sharma's office?",
+                "I'm calling for Rajesh Clinic"
+            ]
+        },
+        {
+            "tag": "state_reason",
+            "description": "User states the reason for their visit or call",
+            "examples": [
+                "I need to book an appointment",
+                "I want to see the doctor",
+                "I have a toothache",
+                "I need a general checkup",
+                "I want to consult about my back pain",
+                "Need a follow up visit"
+            ]
+        },
+        {
+            "tag": "provide_date",
+            "description": "User provides a preferred date",
+            "examples": [
+                "Tomorrow",
+                "Next Monday",
+                "On the 15th",
+                "February 20th",
+                "This coming Friday",
+                "Day after tomorrow"
+            ]
+        },
+        {
+            "tag": "provide_time",
+            "description": "User provides a preferred time",
+            "examples": [
+                "At 3 PM",
+                "In the morning",
+                "Around 10 AM",
+                "Evening slot please",
+                "After 5 PM"
+            ]
+        },
+        {
+            "tag": "provide_phone",
+            "description": "User provides their phone number",
+            "examples": [
+                "My number is 9876543210",
+                "You can reach me at 98765 43210",
+                "9876543210",
+                "Phone number is 98765-43210"
+            ]
+        },
+        {
+            "tag": "provide_doctor",
+            "description": "User mentions a preferred doctor",
+            "examples": [
+                "I'd like to see Dr. Sharma",
+                "Dr. Rajesh please",
+                "Any doctor is fine",
+                "The same doctor as last time"
+            ]
+        },
+        {
+            "tag": "confirm",
+            "description": "User confirms information",
+            "examples": [
+                "Yes",
+                "That's correct",
+                "Sure",
+                "Right",
+                "Absolutely",
+                "Yes please"
+            ]
+        },
+        {
+            "tag": "deny",
+            "description": "User denies or corrects information",
+            "examples": [
+                "No",
+                "That's not right",
+                "Wrong",
+                "Actually no",
+                "I said something different",
+                "No, let me correct that"
+            ]
+        },
+        {
+            "tag": "ask_question",
+            "description": "User asks a question about the clinic or services",
+            "examples": [
+                "What are your timings?",
+                "Do you accept insurance?",
+                "How much does a consultation cost?",
+                "Is the doctor available today?",
+                "What services do you offer?"
+            ]
+        },
+        {
+            "tag": "farewell",
+            "description": "User ends the conversation",
+            "examples": [
+                "Thank you",
+                "Bye",
+                "Goodbye",
+                "Thanks, that's all",
+                "See you then"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,10 @@
+# Exclude heavy/unnecessary dirs from Docker build context
+venv/
+.venv/
+__pycache__/
+*.pyc
+.git/
+.env
+models/
+*.egg-info/
+.pytest_cache/

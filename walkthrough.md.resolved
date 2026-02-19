@@ -1,0 +1,118 @@
+# Voice Receptionist — Implementation Walkthrough
+
+## What Was Built
+
+A complete real-time conversational voice receptionist for clinic appointment booking, with a 3-layer pipeline:
+
+```
+🎤 STT (Faster Whisper) → 🧠 Brain (NLU + Slots + Generator) → 🔊 TTS (Indic Parler / pyttsx3)
+```
+
+---
+
+## Project Structure — 22 Files
+
+```
+Voice Receptionist/
+├── .env.example              # All configurable env vars
+├── .gitignore
+├── Dockerfile                # Multi-stage CPU/GPU builds
+├── docker-compose.yml        # CPU & GPU profiles
+├── requirements.txt          # Python dependencies
+├── data/
+│   ├── intents.json          # 12 intent definitions with examples
+│   └── slots_config.json     # 6 slot definitions with priority order
+├── src/
+│   ├── main.py               # Entry point — wires the full pipeline
+│   ├── config.py             # Env-based Config dataclass with validation
+│   ├── stt/
+│   │   ├── microphone.py     # Background-threaded 16kHz mic capture
+│   │   └── transcriber.py    # Faster Whisper + Silero VAD chunking
+│   ├── brain/
+│   │   ├── orchestrator.py   # Pipeline coordinator + conversation memory
+│   │   ├── interpreter.py    # Zero-shot DistilBERT + spaCy NER
+│   │   ├── planner.py        # Slot filling + 4-stage dialog management
+│   │   └── generator.py      # Template-based response with slot interpolation
+│   ├── tts/
+│   │   └── speaker.py        # Indic Parler (GPU) / pyttsx3 (CPU) backends
+│   └── utils/
+│       ├── audio.py           # PCM ↔ numpy conversion helpers
+│       └── logging_config.py  # Color-coded component logging
+└── tests/
+    ├── test_interpreter.py   # NLU unit tests (mocked models)
+    ├── test_planner.py       # Slot filling & stage transitions
+    ├── test_generator.py     # Template selection & interpolation
+    └── test_integration.py   # Full pipeline end-to-end tests
+```
+
+---
+
+## Key Components
+
+### STT — [microphone.py](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/src/stt/microphone.py) + [transcriber.py](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/src/stt/transcriber.py)
+- Captures 16kHz mono audio in 100ms chunks via sounddevice
+- Accumulates audio, runs Faster Whisper with **built-in Silero VAD**
+- Configurable pause detection (`VAD_MIN_SILENCE_MS`), speech padding, max duration
+- Filters Whisper hallucinations (e.g., "thank you", "[music]")
+- Includes [TextInputTranscriber](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/src/stt/transcriber.py#212-255) for testing without a microphone
+
+### Brain — 4 Components
+
+| Component | File | Role |
+|---|---|---|
+| **Orchestrator** | [orchestrator.py](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/src/brain/orchestrator.py) | Buffers multi-chunk utterances, runs NLU→Planner→Generator, maintains history |
+| **Interpreter** | [interpreter.py](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/src/brain/interpreter.py) | Zero-shot intent classification (12 intents) + spaCy NER + regex entity extraction |
+| **Planner** | [planner.py](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/src/brain/planner.py) | 6 slots, priority-ordered filling, 4-stage dialog (GREETING→GATHERING→CONFIRMING→FAREWELL) |
+| **Generator** | [generator.py](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/src/brain/generator.py) | 15+ template categories with random variants, slot interpolation, booking summary |
+
+### TTS — [speaker.py](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/src/tts/speaker.py)
+- **GPU**: Indic Parler TTS with `torch.compile` optimization
+- **CPU**: pyttsx3 fallback (offline, instant)
+- Thread-safe speech serialization
+
+---
+
+## How to Run
+
+### Option 1: Text Mode (no mic, no Docker — quickest test)
+```bash
+cd "Voice Receptionist"
+cp .env.example .env
+# Set TEXT_MODE=true in .env
+pip install -r requirements.txt
+python -m spacy download en_core_web_sm
+TEXT_MODE=true python -m src.main
+```
+
+### Option 2: Docker CPU
+```bash
+cp .env.example .env
+docker compose --profile cpu up --build
+```
+
+### Option 3: Docker GPU (NVIDIA)
+```bash
+cp .env.example .env
+# Set USE_GPU=true in .env
+docker compose --profile gpu up --build
+```
+
+---
+
+## Configuration Highlights — [.env.example](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/.env.example)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `USE_GPU` | [false](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/tests/test_planner.py#59-61) | Toggle GPU/CPU mode |
+| `WHISPER_MODEL_SIZE` | `base` | Whisper model size (tiny→large-v3) |
+| `NLU_MODEL` | `distilbert-base-uncased` | HuggingFace model for intent classification |
+| `TEXT_MODE` | [false](file:///Users/visheshgupta/Desktop/Voice%20Receptionist/tests/test_planner.py#59-61) | Use stdin instead of microphone |
+| `VAD_MIN_SILENCE_MS` | `500` | Pause duration to trigger chunk boundary |
+
+---
+
+## Tests Written
+
+- **30+ test cases** across 4 test files
+- All tests use mocked models — no GPU or model downloads required
+- Tests cover: name extraction patterns, phone regex, slot filling, stage transitions, template interpolation, full pipeline flow

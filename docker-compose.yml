@@ -1,0 +1,57 @@
+# ============================================
+# Voice Receptionist — Docker Compose
+# ============================================
+# CPU:  docker compose --profile cpu up --build
+# GPU:  docker compose --profile gpu up --build
+
+services:
+  # ---- CPU Profile ----
+  app-cpu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TARGET: cpu
+    profiles: [ "cpu" ]
+    env_file: .env
+    environment:
+      - USE_GPU=false
+      - WHISPER_COMPUTE_TYPE=int8
+      - TEXT_MODE=true # Use text input in Docker (no mic access on Mac)
+    volumes:
+      - ./models:/app/models # Persist downloaded models
+      - ./data:/app/data # Slot config & intent data
+    # NOTE: On Linux with audio hardware, uncomment the next 2 lines:
+    # devices:
+    #   - /dev/snd:/dev/snd
+    stdin_open: true
+    tty: true
+
+  # ---- GPU Profile ----
+  app-gpu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TARGET: gpu
+    profiles: [ "gpu" ]
+    env_file: .env
+    environment:
+      - USE_GPU=true
+      - WHISPER_COMPUTE_TYPE=float16
+      - TEXT_MODE=true
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+    # NOTE: On Linux with audio hardware, uncomment the next 2 lines:
+    # devices:
+    #   - /dev/snd:/dev/snd
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    stdin_open: true
+    tty: true
