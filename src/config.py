@@ -36,7 +36,7 @@ class Config:
     )
 
     # ---- NLU (Brain - Interpreter) ----
-    nlu_model: str = field(default_factory=lambda: os.getenv("NLU_MODEL", "distilbert-base-uncased"))
+    nlu_model: str = field(default_factory=lambda: os.getenv("NLU_MODEL", "cross-encoder/nli-deberta-v3-small"))
     nlu_confidence_threshold: float = field(
         default_factory=lambda: float(os.getenv("NLU_CONFIDENCE_THRESHOLD", "0.6"))
     )
