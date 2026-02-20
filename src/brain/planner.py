@@ -225,7 +225,7 @@ class Planner:
         context = self._get_context()
 
         # If we already know the name from the first message, greet + ask reason
-        if self._slots.get("patient_name", SlotInfo("", False, "", "")).filled:
+        if self._slots.get("patient_name", SlotInfo("", False, "", "", "")).filled:
             next_slot = self._get_next_unfilled_slot()
             if next_slot:
                 return PlannerAction(
