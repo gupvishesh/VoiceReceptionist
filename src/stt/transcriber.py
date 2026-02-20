@@ -16,9 +16,9 @@ from src.config import Config
 
 logger = logging.getLogger("stt")
 
-# Accumulation buffer: how many seconds of audio to batch before transcribing
-ACCUMULATION_SECONDS = 2.0
+# Parameters
 SAMPLE_RATE = 16000
+VAD_FRAME_SIZE = 512  # 32ms frames for Silero VAD at 16kHz
 
 
 class Transcriber:
@@ -41,17 +41,27 @@ class Transcriber:
         self._is_running = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
-        # Audio accumulation buffer
         self._audio_buffer: list[np.ndarray] = []
         self._buffer_duration = 0.0  # seconds of audio in buffer
 
         # Silence tracking for chunk boundaries
+        self._is_speaking = False
         self._silence_start: Optional[float] = None
-        self._min_silence_sec = config.vad_min_silence_ms / 1000.0
+        self._vad_model = None
+        self._vad_iterator = None
 
     def _load_model(self) -> None:
-        """Load the Faster Whisper model."""
+        """Load the Faster Whisper and Silero VAD models."""
         from faster_whisper import WhisperModel
+        import torch
+
+        # Load Silero VAD
+        logger.info("Loading Silero VAD model...")
+        import silero_vad
+        
+        self._vad_model = silero_vad.load_silero_vad()
+        self._vad_iterator = silero_vad.VADIterator(self._vad_model)
+        logger.info("✅ Silero VAD loaded successfully")
 
         logger.info(
             f"Loading Whisper model: {self._config.whisper_model_size} "
@@ -102,28 +112,63 @@ class Transcriber:
         logger.info("🎙️ Transcriber stopped")
 
     def _transcription_loop(self, audio_queue: queue.Queue) -> None:
-        """Background thread: read audio chunks, accumulate, and transcribe.
+        """Background thread: read audio chunks, run VAD, accumulate, and transcribe."""
+        import torch
 
-        Uses a simple accumulation strategy:
-        1. Collect audio until we have enough (ACCUMULATION_SECONDS)
-        2. Run Whisper transcription with VAD filtering
-        3. Emit text chunks via callback
-        """
+        # Keep track of fractional chunks to hit VAD_FRAME_SIZE (512)
+        vad_buffer = np.array([], dtype=np.float32)
+
         while self._is_running.is_set():
             try:
                 # Read audio chunk from queue (blocking with timeout)
-                chunk = audio_queue.get(timeout=0.5)
-                self._audio_buffer.append(chunk)
-                self._buffer_duration += len(chunk) / SAMPLE_RATE
+                chunk = audio_queue.get(timeout=0.1)
+                vad_buffer = np.concatenate([vad_buffer, chunk])
 
-                # Check if we have enough audio to process
-                if self._buffer_duration >= ACCUMULATION_SECONDS:
-                    self._process_buffer()
+                # Process VAD in 512-frame blocks
+                while len(vad_buffer) >= VAD_FRAME_SIZE:
+                    frame = vad_buffer[:VAD_FRAME_SIZE]
+                    vad_buffer = vad_buffer[VAD_FRAME_SIZE:]
+
+                    tensor_frame = torch.from_numpy(frame).unsqueeze(0)
+                    
+                    # Call VAD iterator
+                    # It returns dictionaries for speech starts/ends
+                    vad_output = self._vad_iterator(tensor_frame, return_seconds=True)
+
+                    if vad_output is not None:
+                        if "start" in vad_output:
+                            # Speech has started
+                            if not self._is_speaking:
+                                logger.debug("VAD: Speech started")
+                                self._is_speaking = True
+                        
+                        if "end" in vad_output:
+                            # Speech has ended
+                            if self._is_speaking:
+                                logger.debug("VAD: Speech ended")
+                                self._is_speaking = False
+                                
+                                # Once speech officially ends via VAD, process everything collected
+                                if self._buffer_duration > 0.3: # ignore tiny blips
+                                    self._process_buffer()
+                                else:
+                                    # Too short, toss it
+                                    self._audio_buffer.clear()
+                                    self._buffer_duration = 0.0
+
+                    # If we are currently in a speaking state OR have active speech assembled without triggering IDLE yet, 
+                    # continue accumulating audio
+                    if self._is_speaking or self._buffer_duration > 0:
+                        self._audio_buffer.append(frame)
+                        self._buffer_duration += len(frame) / SAMPLE_RATE
+
+                        # Safety cutoff to avoid infinite memory if VAD never triggers 'end'
+                        if self._buffer_duration >= self._config.vad_max_speech_duration_s:
+                            logger.warning(f"VAD cutoff reached ({self._config.vad_max_speech_duration_s}s). Force processing.")
+                            self._is_speaking = False
+                            self._process_buffer()
 
             except queue.Empty:
-                # No audio available — if we have buffered audio, process it
-                if self._buffer_duration > 0.5:  # At least 500ms
-                    self._process_buffer()
                 continue
             except Exception as e:
                 logger.error(f"Transcription error: {e}", exc_info=True)

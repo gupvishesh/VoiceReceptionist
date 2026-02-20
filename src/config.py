@@ -50,7 +50,8 @@ class Config:
             "A female speaker delivers a clear, professional, and warm message in a conversational tone.",
         )
     )
-    tts_cpu_fallback: str = field(default_factory=lambda: os.getenv("TTS_CPU_FALLBACK", "pyttsx3"))
+    tts_cpu_fallback: str = field(default_factory=lambda: os.getenv("TTS_CPU_FALLBACK", "coqui"))
+    coqui_model_name: str = field(default_factory=lambda: os.getenv("COQUI_MODEL_NAME", "tts_models/en/vctk/vits"))
 
     # ---- General ----
     log_level: str = field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
@@ -107,7 +108,7 @@ class Config:
         logger.info(f"Device: {'GPU (CUDA)' if self.use_gpu and self.whisper_device == 'cuda' else 'CPU'}")
         logger.info(f"Whisper model: {self.whisper_model_size} ({self.whisper_compute_type})")
         logger.info(f"NLU model: {self.nlu_model}")
-        logger.info(f"TTS: {'Indic Parler' if self.use_gpu else self.tts_cpu_fallback}")
+        logger.info(f"TTS: {'Indic Parler' if self.use_gpu else 'Coqui TTS'}")
         logger.info(f"Text mode: {self.text_mode}")
 
 

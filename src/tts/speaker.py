@@ -36,7 +36,7 @@ class Speaker:
             self._backend = _ParlerTTSBackend(self._config)
         else:
             logger.info(f"Loading {self._config.tts_cpu_fallback} (CPU fallback)...")
-            self._backend = _Pyttsx3Backend(self._config)
+            self._backend = _CoquiTTSBackend(self._config)
 
         self._backend.load()
         logger.info("✅ TTS loaded successfully")
@@ -158,40 +158,61 @@ class _ParlerTTSBackend(_TTSBackend):
         sd.wait()  # Block until playback finishes
 
 
-class _Pyttsx3Backend(_TTSBackend):
-    """pyttsx3 TTS backend for CPU fallback.
+class _CoquiTTSBackend(_TTSBackend):
+    """Coqui TTS backend for CPU fallback.
 
-    Lightweight, offline, zero-latency. Lower quality but works everywhere.
+    High-quality local TTS.
     """
 
     def __init__(self, config: Config):
         self._config = config
-        self._engine = None
+        self._tts = None
 
     def load(self) -> None:
-        """Initialize the pyttsx3 engine."""
-        import pyttsx3
+        """Initialize the Coqui TTS engine."""
+        from TTS.api import TTS
+        import torch
 
-        self._engine = pyttsx3.init()
+        # Determine device for Coqui TTS
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        if device == "cpu" and hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            # For macOS, use MPS if available for faster inference
+            device = "mps"
 
-        # Configure voice properties
-        self._engine.setProperty("rate", 160)     # Words per minute
-        self._engine.setProperty("volume", 0.9)   # Volume (0.0 to 1.0)
+        model_name = self._config.coqui_model_name
+        logger.info(f"Initializing Coqui TTS with model: {model_name} on {device}")
 
-        # Try to set a female voice if available
-        voices = self._engine.getProperty("voices")
-        for voice in voices:
-            if "female" in voice.name.lower() or voice.id.endswith("2"):
-                self._engine.setProperty("voice", voice.id)
-                logger.info(f"Selected voice: {voice.name}")
-                break
-
-        logger.info("pyttsx3 engine initialized")
+        # Init TTS
+        self._tts = TTS(model_name=model_name, progress_bar=False).to(device)
+        logger.info("Coqui TTS engine initialized")
 
     def speak(self, text: str) -> None:
-        """Speak the text using pyttsx3."""
-        if self._engine is None:
+        """Speak the text using Coqui TTS."""
+        import sounddevice as sd
+        import numpy as np
+
+        if self._tts is None:
             self.load()
 
-        self._engine.say(text)
-        self._engine.runAndWait()
+        kwargs = {}
+        if self._tts.is_multi_speaker:
+            # Pick the first available speaker if multi-speaker model
+            kwargs["speaker"] = self._tts.speakers[0]
+        if self._tts.is_multi_lingual:
+            # Pick the first available language (usually "en")
+            kwargs["language"] = "en" if "en" in self._tts.languages else self._tts.languages[0]
+
+        # Generate audio
+        wav = self._tts.tts(text=text, **kwargs)
+        audio_array = np.array(wav)
+
+        # Normalize audio block
+        if audio_array.max() > 0:
+            audio_array = audio_array / np.max(np.abs(audio_array))
+
+        sample_rate = self._tts.synthesizer.output_sample_rate
+
+        # Play audio
+        sd.play(audio_array, samplerate=sample_rate)
+        sd.wait()
+
